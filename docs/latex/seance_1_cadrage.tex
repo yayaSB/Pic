@@ -1,0 +1,88 @@
+\documentclass[11pt]{article}
+\input{common}
+\begin{document}
+\reportcover{Séance 1 - Lancement et cadrage}{Document de planification et architecture cible}
+\tableofcontents\newpage
+
+\section{Synthèse de la mission}
+\begin{keybox}{Décision de cadrage}
+SmartGuard AI supervisera le moteur M-01 d'une ligne d'embouteillage simulée. Le produit détecte les dérives avant qu'elles ne deviennent des arrêts ou des défauts qualité, explique les variables qui ont contribué au score et conserve l'historique des alertes.
+\end{keybox}
+Le périmètre a été choisi pour rendre la démonstration autonome : aucune donnée confidentielle ni connexion à une usine réelle n'est nécessaire. Un générateur reproduit charge cyclique, bruit capteur, changements d'équipe et cinq familles d'anomalies.
+
+\section{Processus industriel et utilisateurs}
+Le moteur M-01 entraîne une partie de la ligne. Six mesures décrivent son état : température, vibration, pression, puissance, vitesse de rotation et temps de cycle. Les opérateurs ont besoin d'une indication rapide et lisible ; la maintenance a besoin de l'historique et des facteurs contributifs ; l'ingénieur data a besoin d'une chaîne traçable et reproductible.
+
+\begin{table}[H]\centering
+\caption{Catalogue initial des anomalies.}
+\begin{tabularx}{\textwidth}{lYY}\toprule
+Anomalie & Signature simulée & Risque opérationnel\\\midrule
+Usure de roulement & Hausse progressive des vibrations et de la température & Arrêt mécanique\\
+Défaillance de refroidissement & Température et pression en hausse & Surchauffe\\
+Fuite de pression & Pression en baisse et cycle plus long & Perte de cadence\\
+Surcharge moteur & Puissance élevée, vibration accrue, vitesse réduite & Déclenchement électrique\\
+Perte capteur & Mesures absentes ou incohérentes & Décision non fiable\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Objectifs et critères d'acceptation}
+\begin{itemize}
+  \item ingérer ou rejouer au moins une mesure par seconde ;
+  \item historiser mesures, scores, états d'alerte et version du modèle ;
+  \item comparer au moins deux approches sur une séparation temporelle ;
+  \item afficher précision, rappel, F1, AUC-PR et taux de fausses alertes ;
+  \item associer chaque alerte à trois variables contributives maximum ;
+  \item démarrer le scénario local avec une commande et fournir Docker Compose ;
+  \item réussir les tests automatisés du générateur, des variables et de la chaîne complète.
+\end{itemize}
+
+\section{Périmètre}
+Le périmètre obligatoire comprend le générateur, le rejeu Kafka/Redpanda, le prétraitement causal, les modèles, le stockage, l'API et le tableau de bord. Spark Structured Streaming matérialise le chemin de montée en charge. L'intégration à un automate réel, la maintenance prescriptive et l'estimation de durée de vie résiduelle restent hors périmètre de la version 1.
+
+\section{Architecture cible}
+\architecturefigure
+La démonstration locale utilise un fichier CSV et SQLite pour supprimer toute dépendance d'infrastructure. Le chemin conteneurisé remplace ces composants par Redpanda et PostgreSQL, sans changer le contrat de données ni le modèle.
+
+\section{Plan de travail}
+\begin{longtable}{p{1.6cm}p{4.1cm}p{4.3cm}p{3.1cm}}
+\toprule Période & Objectif & Preuve attendue & Responsable\\\midrule\endhead
+S1 & Cadrage, backlog, architecture & Rapport 1, dépôt, contrat de données & Chef de projet\\
+S1--S2 & Générateur, ingestion, stockage & Flux rejouable, tables historisées & Data engineer\\
+S1--S2 & EDA, variables, modèle initial & Notebook ou script, métriques v0 & Data scientist\\
+S2--S3 & Streaming, comparaison, explicabilité & Modèles v1, causes probables & ML engineer\\
+S2--S3 & API, tableau de bord, alertes & Démonstration intégrée & App engineer\\
+S3--S4 & Robustesse, tests, Docker, documentation & Version candidate et répétition & Toute l'équipe\\
+S4 & Démonstration et défense technique & Produit final, rapport, support & Toute l'équipe\\\bottomrule
+\end{longtable}
+
+\section{Répartition des responsabilités}
+\begin{table}[H]\centering
+\begin{tabularx}{\textwidth}{lYYYY}\toprule
+Activité & Chef projet & Data engineer & Data scientist & App/ML engineer\\\midrule
+Cadrage et risques & A/R & C & C & C\\
+Ingestion et stockage & C & A/R & C & C\\
+Modèles et métriques & C & C & A/R & R\\
+API et interface & C & C & C & A/R\\
+Tests et documentation & A & R & R & R\\\bottomrule
+\end{tabularx}
+\end{table}
+La matrice sera remplacée par les noms réels dans \texttt{project-meta.tex}. A signifie accountable, R responsable et C consulté.
+
+\section{Risques principaux}
+\begin{tabularx}{\textwidth}{lYYl}\toprule
+Risque & Conséquence & Mesure préventive & Niveau\\\midrule
+Données trop faciles & Métriques artificiellement élevées & Bruit, dérive, anomalies progressives et séparation temporelle & Élevé\\
+Services lourds & Démonstration instable & Mode local de secours vérifié & Élevé\\
+Fausses alertes & Perte de confiance opérateur & Seuil sur validation et statut warning/critical & Élevé\\
+Contribution non traçable & Évaluation individuelle faible & Branches courtes, revues et journal de validation & Moyen\\
+Explication trop affirmative & Mauvaise décision métier & Présenter des contributions, pas une cause certaine & Moyen\\\bottomrule
+\end{tabularx}
+
+\section{Journal de validation initial}
+\validationextract
+
+\section{Décisions attendues à la séance 2}
+Le Go/noGo doit confirmer le contrat de données, le pipeline démontrable, la faisabilité de l'architecture et la présence d'un premier modèle. Les actions prioritaires avant le jalon sont l'automatisation du scénario local, la matérialisation des métriques et le test d'une perte de capteur.
+
+\end{document}
+

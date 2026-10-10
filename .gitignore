@@ -1,0 +1,17 @@
+__pycache__/
+.pytest_cache/
+pytest-cache-files-*/
+.tmp_pytest/
+tests/runtime/
+.venv/
+*.pyc
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+.codex-build/
+.codex-finalizer/
+.chart-data-*/
+tmp/
+

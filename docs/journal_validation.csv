@@ -1,0 +1,11 @@
+id,date,jalon,objectif,version_testee,resultat,ecart,correction,statut
+VAL-001,2026-10-10,S1,Générer un jeu déterministe,data-v1,"6000 mesures et cinq types d'anomalies",Aucun,"Conserver la graine 42",Validé
+VAL-002,2026-10-10,S1,Respecter le contrat des six capteurs,data-v1,"Colonnes et unités documentées",Aucun,"Contrat figé",Validé
+VAL-003,2026-10-10,S2,Éliminer les valeurs manquantes après préparation,feat-v1,"42 variables sans NaN",Aucun,"Imputation causale conservée",Validé
+VAL-004,2026-10-10,S2,Comparer deux modèles,model-v1,"Isolation Forest et PCA temporelle évalués",Aucun,"PCA retenue",Validé
+VAL-005,2026-10-10,S2,Limiter les fausses alertes,model-v1,"PCA test à 5 pour cent",Objectif terrain non défini,"Calibrer avec la maintenance",À confirmer
+VAL-006,2026-10-10,S3,Expliquer les alertes,app-v1,"Trois capteurs contributifs retournés",Pas de causalité métier,"Libellé contribution conservé",Validé
+VAL-007,2026-10-10,S3,Gérer un capteur absent,app-v1,"Imputation et indicateur de manque",Alertes groupées possibles,"Ajouter temporisation",Partiel
+VAL-008,2026-10-10,S3,Historiser les résultats,app-v1,"CSV JSONL SQLite PostgreSQL",Reprise base non testée,"Ajouter test de panne",Partiel
+VAL-009,2026-10-10,S4,Rejouer la chaîne complète,release-v1,"Génération entraînement détection stockage réussis",Aucun,"Script figé",Validé
+VAL-010,2026-10-10,S4,Exécuter les tests automatisés,release-v1,"3 tests réussis",Couverture streaming incomplète,"Ajouter intégration Kafka en CI",Validé

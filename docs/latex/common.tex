@@ -1,0 +1,132 @@
+\input{project-meta}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.2cm,headheight=15pt]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+
+\definecolor{navy}{HTML}{12304A}
+\definecolor{teal}{HTML}{0E7C86}
+\definecolor{cyan}{HTML}{39B7C4}
+\definecolor{orange}{HTML}{F08A4B}
+\definecolor{light}{HTML}{F3F7F8}
+\definecolor{muted}{HTML}{5E7180}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=teal,citecolor=teal,pdftitle={\ProjectName}}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\ProjectName}
+\rhead{\AcademicYear}
+\cfoot{\thepage/\pageref{LastPage}}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{teal}}{\thesubsection}{0.7em}{}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.25em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=0.25em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\reportcover}[2]{
+  \begin{titlepage}
+  \pagecolor{navy}\color{white}
+  \vspace*{1.6cm}
+  {\large \SchoolName\par}
+  \vspace{0.3cm}{\small \ProgramName\par}
+  \vfill
+  {\fontsize{34}{40}\selectfont\bfseries \ProjectName\par}
+  \vspace{0.5cm}{\Large \ProjectSubtitle\par}
+  \vspace{1.2cm}{\color{cyan}\rule{0.28\textwidth}{4pt}\par}
+  \vspace{1.2cm}{\LARGE\bfseries #1\par}
+  \vspace{0.4cm}{\large #2\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    Équipe : & \TeamName\\
+    Membres : & \TeamMembers\\
+    Encadrement : & \SupervisorName\\
+    Année : & \AcademicYear
+  \end{tabular}
+  \vspace*{0.7cm}
+  \end{titlepage}
+  \nopagecolor\color{black}
+}
+
+\newenvironment{keybox}[1]{
+  \begin{center}\begin{minipage}{0.94\textwidth}
+  \colorbox{light}{\begin{minipage}{0.94\textwidth}\textbf{\color{navy}#1}\par\smallskip}
+}{
+  \end{minipage}\end{minipage}\end{center}
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{teal}\bfseries,
+  commentstyle=\color{muted},
+  backgroundcolor=\color{light},
+  frame=single,
+  rulecolor=\color{light},
+  breaklines=true,
+  showstringspaces=false
+}
+
+\newcommand{\architecturefigure}{
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 6mm, every node/.style={font=\small},
+  block/.style={draw=teal,rounded corners,fill=light,minimum height=10mm,minimum width=24mm,align=center},
+  flow/.style={-{Latex[length=2mm]},thick,color=muted}]
+  \node[block] (sim) {Simulateur\\capteurs};
+  \node[block,right=of sim] (kafka) {Kafka /\\Redpanda};
+  \node[block,right=of kafka] (spark) {Prétraitement\\fenêtres 30 s};
+  \node[block,right=of spark] (model) {PCA temporelle\\score + explication};
+  \node[block,below=of model] (store) {Historique\\SQLite/PostgreSQL};
+  \node[block,left=of store] (api) {API\\FastAPI};
+  \node[block,left=of api] (dash) {Tableau de bord\\Streamlit};
+  \draw[flow] (sim)--(kafka);
+  \draw[flow] (kafka)--(spark);
+  \draw[flow] (spark)--(model);
+  \draw[flow] (model)--(store);
+  \draw[flow] (store)--(api);
+  \draw[flow] (api)--(dash);
+  \draw[flow,bend left=20] (model) to node[above,font=\scriptsize]{alerte} (dash);
+\end{tikzpicture}
+\caption{Architecture logique de SmartGuard AI.}
+\end{figure}}
+
+\newcommand{\metricstable}{
+\begin{table}[H]\centering
+\caption{Résultats sur le jeu de test chronologique de 1 200 mesures.}
+\begin{tabular}{lrrrrr}\toprule
+Modèle & Précision & Rappel & F1 & AUC-PR & Fausses alertes\\\midrule
+Isolation Forest & 0,6308 & 0,6833 & 0,6560 & 0,6120 & 10,00\%\\
+PCA temporelle & \textbf{0,7949} & \textbf{0,7750} & \textbf{0,7848} & \textbf{0,7145} & \textbf{5,00\%}\\
+Modèle retenu & 0,7949 & 0,7750 & 0,7848 & 0,7121 & 5,00\%\\\bottomrule
+\end{tabular}
+\end{table}}
+
+\newcommand{\validationextract}{
+\begin{longtable}{p{2.4cm}p{2.4cm}p{3.1cm}p{2.5cm}p{3.0cm}}
+\toprule Objectif & Version & Résultat observé & Écart & Correction / décision\\\midrule\endhead
+Génération déterministe & data-v1 & 6 000 lignes, cinq types d'anomalies & Aucun & Graine 42 conservée\\
+Prétraitement causal & feat-v1 & 42 variables, aucune valeur manquante & Aucun & Fenêtre fixée à 30 s\\
+Comparaison des modèles & model-v1 & PCA : F1 test 0,7848 & IF : F1 0,6560 & PCA retenue\\
+Test bout en bout & app-v1 & 3 tests automatisés réussis & Aucun & Test conservé en CI\\
+Cas capteur absent & app-v1 & Imputation et indicateur de manque actifs & Risque d'alertes groupées & Temporisation opérateur à ajouter\\
+\bottomrule
+\end{longtable}}
+

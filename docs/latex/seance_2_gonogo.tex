@@ -1,0 +1,54 @@
+\documentclass[11pt]{article}
+\input{common}
+\begin{document}
+\reportcover{Séance 2 - Go/noGo}{Rapport d'avancement et preuves techniques}
+\tableofcontents\newpage
+
+\section{Avis proposé}
+\begin{keybox}{GO avec actions ciblées}
+Le pipeline local génère, prépare, entraîne, détecte, explique et historise les données en une commande. Les fondations répondent au jalon. Le travail suivant porte sur le streaming, l'interface et la réduction des fausses alertes.
+\end{keybox}
+
+\section{Avancement par lot}
+\begin{tabularx}{\textwidth}{lYll}\toprule
+Lot & Preuve & État & Reste à faire\\\midrule
+Données simulées & 6 000 mesures, cinq anomalies & Terminé & Test de dérive prolongée\\
+Prétraitement & 42 variables causales & Terminé & Mesure de latence en flux\\
+Modèles & Isolation Forest et PCA & Terminé & Analyse par anomalie\\
+Stockage & CSV, JSONL et SQLite & Terminé & PostgreSQL conteneurisé\\
+Streaming & Producteur et consommateur Kafka & En cours & Test d'intégration Redpanda\\
+Restitution & Contrat API défini & En cours & Tableau de bord final\\\bottomrule
+\end{tabularx}
+
+\section{Données et contrôle qualité}
+Chaque seconde contient un horodatage UTC, l'identifiant M-01, six capteurs, l'étiquette d'anomalie réservée à l'évaluation et le type injecté. Le prétraitement applique une imputation causale, crée un indicateur de manque, puis calcule moyennes et écarts types sur 5 et 30 secondes ainsi que les variations instantanées.
+
+La séparation 60/20/20 respecte l'ordre temporel : 3 600 mesures pour l'apprentissage, 1 200 pour le choix des seuils et 1 200 pour le test. Seules les observations normales de la première période entraînent les modèles.
+
+\section{Architecture réalisée}
+\architecturefigure
+Les modules sont séparés dans le paquet \texttt{smartguard}. Le même objet de modèle sert au traitement local et au consommateur streaming, ce qui limite les écarts entre preuve expérimentale et démonstration.
+
+\section{Premier modèle et comparaison}
+Isolation Forest constitue la référence non supervisée. La PCA temporelle apprend le sous-espace normal des 42 variables puis utilise l'erreur de reconstruction comme score d'anomalie. Les seuils maximisent le F1 sur la validation ; le jeu de test n'intervient pas dans ce choix.
+
+\metricstable
+La PCA temporelle est retenue. Elle améliore le F1 de 0,1288 et divise par deux le taux de fausses alertes par rapport à Isolation Forest sur le test. Les chiffres proviennent d'une simulation et ne mesurent pas encore la généralisation à une usine réelle.
+
+\section{Traçabilité et reproductibilité}
+La commande \texttt{python scripts/run\_local\_demo.py --samples 6000} reconstruit les données, les modèles, les scores, les alertes et la base locale. La graine aléatoire vaut 42. Le dépôt fournit les dépendances, un Dockerfile, Docker Compose et trois tests automatisés.
+
+\section{Journal de validation}
+\validationextract
+
+\section{Actions correctives avant la mi-parcours}
+\begin{enumerate}
+  \item exécuter le producteur et le consommateur sur Redpanda ;
+  \item instrumenter la latence entre horodatage et alerte ;
+  \item finaliser l'API et le tableau de bord ;
+  \item vérifier les cas limites : flux interrompu, valeur manquante, dérive lente ;
+  \item ajouter le statut de traitement de l'alerte et préparer le scénario final.
+\end{enumerate}
+
+\end{document}
+

@@ -1,0 +1,49 @@
+\documentclass[11pt]{article}
+\input{common}
+\begin{document}
+\reportcover{Séance 3 - Mi-parcours}{Rapport d'intégration, robustesse et préparation finale}
+\tableofcontents\newpage
+
+\section{État de la chaîne intégrée}
+\begin{keybox}{Chaîne quasi complète}
+Le scénario local est stable et testé. Le chemin streaming, l'API, le tableau de bord et la composition Docker sont implémentés. Les actions restantes portent sur la répétition, la preuve de latence et la qualification sur des données externes.
+\end{keybox}
+
+\section{Traitement temps réel et montée en charge}
+Le producteur rejoue les mesures dans le sujet \texttt{factory.telemetry}. Le consommateur conserve une fenêtre causale de 30 secondes, calcule le score, enregistre la version du modèle et publie l'alerte. Les groupes de consommateurs permettent le partitionnement par machine. Un job Spark Structured Streaming fournit une voie de montée en charge pour les agrégats fenêtrés, avec watermark et checkpoint.
+
+\architecturefigure
+
+\section{Modèles et explicabilité}
+\metricstable
+Le score retenu correspond à la PCA temporelle, sélectionnée sur validation. Pour chaque alerte, le système classe les écarts robustes des capteurs par rapport au régime normal et expose les trois contributions principales. Cette restitution décrit les signaux observés ; elle ne prétend pas identifier avec certitude la cause physique.
+
+\section{Tableau de bord et niveaux de criticité}
+L'interface présente quatre indicateurs : volume de mesures, nombre d'alertes, alertes critiques et score maximal. Une courbe superpose température, vibration et score. L'historique montre l'horodatage, la machine, la criticité et l'explication. Un score inférieur à 1 est normal, un score entre 1 et 1,35 déclenche un avertissement, et un score supérieur déclenche une alerte critique.
+
+\section{Robustesse}
+\begin{tabularx}{\textwidth}{lYY}\toprule
+Cas limite & Comportement attendu & Preuve / limite actuelle\\\midrule
+Valeur manquante & Imputation causale et indicateur dédié & Testé par l'anomalie sensor\_dropout\\
+Flux interrompu & Aucun faux point créé, reprise au prochain message & Kafka conserve l'offset ; temporisation UI à compléter\\
+Valeur aberrante & Score élevé et contribution visible & Couvert par les injections multivariées\\
+Dérive lente & Hausse progressive du score de reconstruction & Couvert par bearing\_wear ; suivi statistique à renforcer\\
+Base indisponible & Erreur journalisée, message non perdu si commit différé & Politique de retry à finaliser\\\bottomrule
+\end{tabularx}
+
+\section{Tests et reproductibilité}
+Les tests automatisés couvrent le caractère déterministe des données, l'absence de valeurs manquantes après préparation et la chaîne complète jusqu'à SQLite. Le scénario validé compte trois tests réussis. Docker Compose décrit Redpanda, PostgreSQL, l'initialisation, le producteur, le détecteur, l'API et Streamlit.
+
+\section{Journal de validation}
+\validationextract
+
+\section{Plan de stabilisation}
+\begin{enumerate}
+  \item exécuter une répétition chronométrée du scénario de soutenance ;
+  \item capturer la latence p50 et p95 sur le chemin streaming ;
+  \item ajouter un test d'indisponibilité de la base et une politique de reprise ;
+  \item relire la procédure de déploiement sur une machine vierge ;
+  \item figer la version candidate, le rapport final et les diapositives.
+\end{enumerate}
+
+\end{document}

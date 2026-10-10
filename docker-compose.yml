@@ -1,0 +1,93 @@
+name: smartguard-ai
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.14
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092,OUTSIDE://localhost:19092
+    ports:
+      - "19092:19092"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: smartguard
+      POSTGRES_USER: smartguard
+      POSTGRES_PASSWORD: smartguard
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  init:
+    build: .
+    command: ["python", "scripts/run_local_demo.py", "--samples", "6000", "--database-url", "postgresql+psycopg://smartguard:smartguard@postgres:5432/smartguard"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - model_data:/app/artifacts
+      - generated_data:/app/data
+
+  producer:
+    build: .
+    command: ["python", "-m", "smartguard.producer", "--bootstrap", "redpanda:9092", "--topic", "factory.telemetry", "--speed", "20"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redpanda:
+        condition: service_started
+    volumes:
+      - generated_data:/app/data
+
+  detector:
+    build: .
+    command: ["python", "-m", "smartguard.stream_detector", "--bootstrap", "redpanda:9092", "--topic", "factory.telemetry", "--database-url", "postgresql+psycopg://smartguard:smartguard@postgres:5432/smartguard"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redpanda:
+        condition: service_started
+    volumes:
+      - model_data:/app/artifacts
+
+  api:
+    build: .
+    command: ["uvicorn", "smartguard.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      SMARTGUARD_DATABASE_URL: postgresql+psycopg://smartguard:smartguard@postgres:5432/smartguard
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "src/smartguard/dashboard.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      SMARTGUARD_API_URL: http://api:8000
+    depends_on:
+      - api
+    ports:
+      - "8501:8501"
+
+volumes:
+  postgres_data:
+  model_data:
+  generated_data:
+

@@ -1,0 +1,20 @@
+{
+  "project_name": "SmartGuard AI",
+  "line": "Ligne d'embouteillage - moteur M-01",
+  "sampling_seconds": 1,
+  "window_size": 30,
+  "random_seed": 42,
+  "sensor_columns": [
+    "temperature_c",
+    "vibration_mm_s",
+    "pressure_bar",
+    "power_kw",
+    "rpm",
+    "cycle_time_s"
+  ],
+  "alert_levels": {
+    "warning": 1.0,
+    "critical": 1.35
+  }
+}
+

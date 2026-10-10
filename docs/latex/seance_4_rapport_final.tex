@@ -1,0 +1,200 @@
+\documentclass[11pt]{report}
+\input{common}
+\begin{document}
+\reportcover{Séance 4 - Soutenance}{Rapport final global}
+\pagenumbering{roman}
+\chapter*{Résumé}
+SmartGuard AI est une plateforme démontrable de surveillance d'un moteur de ligne d'embouteillage. Elle génère ou rejoue des mesures industrielles, construit des variables temporelles, compare deux modèles non supervisés, explique les alertes et conserve leur historique. La solution propose un mode local reproductible et une architecture conteneurisée fondée sur Kafka/Redpanda, Spark, PostgreSQL, FastAPI et Streamlit.
+
+Sur le jeu de test chronologique de 1 200 mesures, la PCA temporelle obtient une précision de 0,7949, un rappel de 0,7750, un F1 de 0,7848, une AUC-PR de 0,7145 et 5,00\% de fausses alertes. Ces résultats décrivent un banc simulé ; ils justifient une preuve de concept mais pas un déploiement industriel sans calibration sur données réelles.
+
+\chapter*{Abstract}
+SmartGuard AI is a demonstrable monitoring platform for a bottling-line motor. It generates or replays industrial telemetry, builds causal temporal features, compares two unsupervised models, explains alerts, and stores their history. On the chronological test set, temporal PCA reaches 0.7848 F1 with a 5.00\% false-alarm rate. The result validates the prototype on simulated data and defines the work required before industrial deployment.
+
+\tableofcontents
+\listoftables
+\listoffigures
+\clearpage\pagenumbering{arabic}
+
+\chapter{Contexte et besoin métier}
+L'arrêt non planifié d'un équipement perturbe la cadence, mobilise la maintenance et peut dégrader la qualité. Le sujet demande une chaîne complète, depuis les capteurs jusqu'à une alerte explicable. L'équipe intervient en mode consulting : elle traduit le besoin en exigences, défend les choix techniques et fournit des preuves reproductibles.
+
+Le cas d'usage porte sur le moteur M-01. Les utilisateurs principaux sont l'opérateur, qui surveille la ligne, le responsable maintenance, qui priorise les interventions, et l'ingénieur data, qui maintient la chaîne et le modèle.
+
+\section{Objectifs}
+\begin{itemize}
+  \item traiter un flux de télémétrie à la seconde et conserver son historique ;
+  \item détecter cinq familles d'anomalies avec un seuil justifié ;
+  \item comparer deux méthodes avec des métriques adaptées au déséquilibre ;
+  \item montrer les variables qui contribuent à chaque alerte ;
+  \item fournir une interface, une API, des tests et une procédure reproductible.
+\end{itemize}
+
+\section{Périmètre et limites}
+La version 1 ne pilote aucun automate et ne déclenche pas automatiquement d'ordre de maintenance. Elle utilise des données simulées. Le diagnostic fourni correspond à une indication statistique et doit rester soumis à la validation humaine.
+
+\chapter{Données et simulation}
+\section{Contrat de données}
+\begin{table}[H]\centering
+\caption{Variables du flux de télémétrie.}
+\begin{tabularx}{\textwidth}{lclY}\toprule
+Champ & Type & Unité & Rôle\\\midrule
+timestamp & datetime UTC & s & Temps de l'événement\\
+machine\_id & texte & -- & Clé de partition\\
+temperature\_c & réel & $^\circ$C & Échauffement du moteur\\
+vibration\_mm\_s & réel & mm/s & État mécanique\\
+pressure\_bar & réel & bar & État pneumatique\\
+power\_kw & réel & kW & Charge électrique\\
+rpm & réel & tr/min & Vitesse de rotation\\
+cycle\_time\_s & réel & s & Cadence de production\\
+is\_anomaly & entier & -- & Étiquette réservée à l'évaluation\\
+anomaly\_type & texte & -- & Type injecté, absent en production\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Générateur}
+Le régime normal combine une charge cyclique, un bruit propre à chaque capteur et un léger effet de changement d'équipe. Treize épisodes répartis dans le temps couvrent usure de roulement, refroidissement, fuite, surcharge et perte capteur. Chaque type modifie plusieurs signaux lorsque cela correspond au scénario physique.
+
+La graine 42 garantit la reproductibilité. Le corpus final contient 6 000 mesures. La séparation chronologique conserve 3 600 observations pour l'apprentissage, 1 200 pour la validation et 1 200 pour le test. Les anomalies de la première période sont retirées avant l'apprentissage non supervisé.
+
+\section{Contrôle qualité et éthique}
+Les données ne contiennent aucune information personnelle ou confidentielle. La simulation ne reproduit pas toutes les interactions d'une ligne réelle. Les métriques ne doivent donc pas être présentées comme une garantie de sûreté ou de disponibilité industrielle.
+
+\chapter{Architecture}
+\architecturefigure
+
+\section{Composants}
+Le simulateur produit du CSV pour le mode local et des messages JSON pour le flux. Redpanda fournit l'interface Kafka. Le prétraitement causal fonctionne dans le consommateur Python ; un job Spark Structured Streaming matérialise les agrégats à plus grande échelle. Le détecteur charge un artefact versionné, calcule le score et écrit mesures, alertes, explications et version du modèle. FastAPI expose les données, tandis que Streamlit assure la restitution.
+
+\section{Mode local et mode distribué}
+Le mode local constitue la preuve de secours : une commande reconstruit tout jusqu'à SQLite. Le mode distribué remplace le fichier par Redpanda et la base locale par PostgreSQL. Cette séparation réduit le risque de démonstration tout en conservant une architecture crédible pour plusieurs machines.
+
+\section{Sécurité et exploitation}
+Le prototype ne contient pas de secret dans le code. Les variables d'environnement portent les adresses et identifiants. Avant production, il faudra ajouter TLS, authentification, rotation des secrets, contrôle d'accès par rôle, sauvegardes et observabilité des services.
+
+\chapter{Prétraitement et modèles}
+\section{Variables temporelles}
+À partir de six capteurs, le pipeline crée 42 variables : valeur imputée, indicateur de manque, moyenne et écart type sur 5 et 30 secondes, ainsi que variation instantanée. Toutes les fenêtres sont causales. Un \texttt{RobustScaler} limite l'influence des valeurs extrêmes.
+
+\section{Isolation Forest}
+Isolation Forest isole plus vite les observations rares dans des arbres aléatoires. Cette méthode fournit une référence simple et robuste à la dimension, mais elle exploite imparfaitement la structure corrélée des fenêtres temporelles.
+
+\section{PCA temporelle}
+La PCA apprend le sous-espace du fonctionnement normal. L'erreur quadratique de reconstruction augmente lorsqu'une combinaison de capteurs sort des corrélations apprises. Le modèle conserve jusqu'à douze composantes. Le seuil est choisi sur la validation pour maximiser le F1.
+
+\section{Explicabilité}
+Pour une alerte, le service calcule l'écart robuste de chaque capteur par rapport à sa médiane d'apprentissage et retourne les trois contributions les plus fortes. Cette explication répond à la question « quels signaux ont le plus changé ? ». Elle ne répond pas seule à la question « quelle pièce est défaillante ? ».
+
+\chapter{Évaluation}
+\section{Protocole}
+L'ordre temporel est conservé pour empêcher une fuite du futur vers le passé. Le choix des seuils utilise seulement la validation. Le rapport final porte sur le test. L'AUC-PR complète le F1 car les anomalies restent minoritaires. Le taux de fausses alertes se calcule parmi les observations normales.
+
+\metricstable
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,bar width=13pt,width=0.86\textwidth,height=6.5cm,
+  ymin=0,ymax=1,legend style={at={(0.5,-0.18)},anchor=north,legend columns=3},
+  symbolic x coords={Précision,Rappel,F1,AUC-PR},xtick=data,
+  ylabel={Score},nodes near coords,nodes near coords align={vertical},
+  every node near coord/.append style={font=\scriptsize},
+  axis x line*=bottom,axis y line*=left]
+\addplot[fill=orange] coordinates {(Précision,0.6308) (Rappel,0.6833) (F1,0.6560) (AUC-PR,0.6120)};
+\addplot[fill=teal] coordinates {(Précision,0.7949) (Rappel,0.7750) (F1,0.7848) (AUC-PR,0.7145)};
+\legend{Isolation Forest,PCA temporelle}
+\end{axis}
+\end{tikzpicture}
+\caption{Comparaison des modèles sur le jeu de test.}
+\end{figure}
+
+\section{Interprétation}
+La PCA temporelle dépasse Isolation Forest sur les cinq indicateurs du tableau. Son F1 progresse de 0,1288 et son taux de fausses alertes passe de 10\% à 5\%. Le modèle retenu reprend donc son score normalisé. Les faux positifs restent trop fréquents pour un déploiement sans phase de calibration ; une logique de persistance sur plusieurs fenêtres réduirait les alertes ponctuelles.
+
+\section{Limites expérimentales}
+Le test contient les cinq types d'anomalies mais provient du même générateur que l'apprentissage. Il n'y a ni capteur réel, ni changement de machine, ni saisonnalité longue. La prochaine étude devra utiliser des données industrielles publiques puis un pilote contrôlé, avec validation par les techniciens.
+
+\chapter{Application et expérience opérateur}
+\section{API}
+L'API expose \texttt{/health}, \texttt{/summary}, \texttt{/measurements} et \texttt{/alerts}. Les limites de pagination empêchent les réponses excessives. Le schéma OpenAPI facilite les essais et l'intégration.
+
+\section{Tableau de bord}
+Le tableau de bord affiche l'état récent, les courbes des capteurs et du score, puis l'historique des alertes. Deux niveaux de criticité séparent l'avertissement de la situation critique. L'explication s'affiche avec l'alerte afin que l'opérateur puisse confronter le score à la réalité terrain.
+
+\section{Scénario de démonstration}
+\begin{enumerate}
+  \item lancer la composition ou le scénario local ;
+  \item montrer le flux normal et l'historisation ;
+  \item rejouer une usure de roulement puis une perte capteur ;
+  \item vérifier le score, la criticité et les contributions ;
+  \item comparer l'alerte à l'étiquette de simulation ;
+  \item présenter les métriques et la limite des données synthétiques.
+\end{enumerate}
+
+\chapter{Industrialisation et qualité}
+\section{Reproductibilité}
+Le dépôt fournit \texttt{requirements.txt}, \texttt{pyproject.toml}, un Dockerfile, Docker Compose, une configuration centralisée et un script de démonstration. Le modèle, les métriques et les données portent des chemins stables. Le journal de validation associe chaque objectif à une version et à une correction.
+
+\section{Tests}
+Trois tests automatisés vérifient le générateur déterministe, les 42 variables sans valeur manquante et le parcours complet jusqu'à la base. La dernière exécution a réussi les trois tests. Les prochains tests doivent couvrir le redémarrage d'un consommateur, l'indisponibilité de PostgreSQL et la charge multi-machines.
+
+\section{MLOps}
+La version 1 sérialise le modèle avec Joblib et écrit les métriques en JSON. Les dépendances prévoient MLflow pour le suivi des expériences. Le passage en production devra enregistrer jeu de données, code, paramètres, métriques, signature du modèle et décision d'approbation dans une même exécution traçable.
+
+\chapter{Gestion du projet}
+\section{Jalons}
+La séance 1 a figé le besoin et l'architecture. Le Go/noGo a validé le pipeline local et le premier modèle. La mi-parcours a porté sur l'intégration, le streaming et la robustesse. La dernière période a stabilisé les tests, la documentation et le scénario de soutenance.
+
+\section{Risques et décisions}
+Le risque majeur concerne les fausses alertes. La décision actuelle privilégie la PCA et prévoit une calibration terrain. Le second risque concerne les services distribués lors de la démonstration ; le mode local constitue le repli. Le troisième concerne la surinterprétation de l'explication ; l'interface parle de contributions observées et conserve la validation humaine.
+
+\section{Journal de validation}
+\validationextract
+
+\chapter{Recommandations}
+\begin{enumerate}
+  \item qualifier le modèle sur un jeu public industriel puis sur une machine pilote ;
+  \item définir avec la maintenance le coût relatif d'un faux négatif et d'un faux positif ;
+  \item ajouter une règle de persistance et un acquittement d'alerte ;
+  \item mesurer la latence p50, p95 et p99 sous charge multi-machines ;
+  \item surveiller la dérive des distributions et organiser le réentraînement approuvé ;
+  \item renforcer la sécurité, les sauvegardes et l'observabilité avant exploitation.
+\end{enumerate}
+
+\chapter{Conclusion}
+SmartGuard AI satisfait le périmètre d'une preuve de concept intégrée : données, ingestion, variables temporelles, deux modèles comparés, explicabilité, stockage, API, tableau de bord, tests et conteneurisation. Les résultats confirment la valeur de la PCA temporelle sur le banc simulé. La décision responsable consiste à poursuivre par une qualification sur données réelles, sans confondre performance expérimentale et garantie industrielle.
+
+\appendix
+\chapter{Commandes de reproduction}
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements.txt
+python scripts/run_local_demo.py --samples 6000
+python -m pytest -q -p no:cacheprovider
+uvicorn smartguard.api:app --host 0.0.0.0 --port 8000
+streamlit run src/smartguard/dashboard.py
+docker compose up --build
+\end{lstlisting}
+
+\chapter{Structure du dépôt}
+\begin{lstlisting}
+config/                 configuration fonctionnelle
+src/smartguard/         simulateur, modèles, flux, API, interface
+scripts/                scénario local de bout en bout
+tests/                  tests automatisés
+data/                   données et résultats générés
+artifacts/              modèle et métriques
+docs/latex/             rapports sources
+output/pdf/             rapports prêts à remettre
+output/pptx/            supports de présentation
+\end{lstlisting}
+
+\chapter{Références techniques}
+\begin{itemize}
+  \item Documentation officielle Apache Kafka et Spark Structured Streaming.
+  \item Documentation scikit-learn pour Isolation Forest, PCA, RobustScaler et métriques.
+  \item Documentation FastAPI, Streamlit, PostgreSQL et Docker Compose.
+  \item Fiche PIC 5A Big Data \& IA fournie par HESTIM.
+\end{itemize}
+
+\end{document}
+
