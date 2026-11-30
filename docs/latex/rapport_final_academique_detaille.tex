@@ -1,0 +1,393 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\graphicspath{{../../assets/screenshots/grayscale/}}
+\renewcommand{\contentsname}{Table des matières}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.25em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{SmartGuard AI}
+\rhead{Rapport final académique}
+\cfoot{\thepage}
+
+\tikzset{
+  block/.style={draw=black,rounded corners,fill=gray!8,align=center,minimum height=9mm,minimum width=24mm,font=\small},
+  flow/.style={-{Latex[length=2mm]},thick,draw=black},
+  entity/.style={draw=black,rectangle split,rectangle split parts=2,fill=white,align=left,font=\scriptsize,text width=3cm},
+  class/.style={draw=black,rectangle split,rectangle split parts=3,fill=white,align=left,font=\scriptsize,text width=3.2cm},
+  usecase/.style={draw=black,ellipse,fill=gray!8,align=center,font=\scriptsize,minimum width=34mm,minimum height=8mm}
+}
+
+\newenvironment{justification}{
+  \begin{center}\begin{minipage}{0.94\textwidth}\hrule\smallskip\textbf{Justification : }
+}{
+  \smallskip\hrule\end{minipage}\end{center}
+}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large\textbf{HESTIM}}\\[0.3cm]
+{\large Cycle Ingénieur - Big Data et Intelligence Artificielle}\\[1cm]
+\rule{0.85\textwidth}{0.8pt}\\[3cm]
+{\Huge\textbf{SMARTGUARD AI}}\\[0.8cm]
+{\LARGE\textbf{Rapport final académique détaillé}}\\[0.6cm]
+{\large Détection intelligente des anomalies de production\\dans une usine intelligente}\\[3cm]
+{\large Projet PIC}\\[1.2cm]
+\begin{tabular}{ll}
+Réalisé par : & Aya Fadel, Hiba Zbari, Najoua Mouaddab\\
+Encadré par : & M. Gilchris\\
+Année universitaire : & 2026--2027
+\end{tabular}
+\vfill
+\rule{0.85\textwidth}{0.8pt}
+\end{titlepage}
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+SmartGuard AI est une preuve de concept destinée à la surveillance intelligente d'un moteur industriel simulé, identifié par M-01. La solution traite six mesures capteurs, construit des variables temporelles causales, compare deux méthodes non supervisées et restitue des alertes accompagnées d'éléments d'explication.
+
+Le jeu de données contient 86~400 observations à une seconde. La séparation est chronologique : 30~240 lignes pour l'apprentissage, 17~280 pour la validation et 38~880 pour le test. Sur le test, la PCA temporelle atteint une précision de 96,91\%, un rappel de 78,33\%, un F1 de 86,64\% et un taux de fausses alertes de 0,0392\%. Elle est retenue pour la démonstration.
+
+Le prototype comprend un simulateur, un pipeline de préparation, un modèle versionné, un historique SQLite ou PostgreSQL, une API FastAPI, un tableau de bord Streamlit et un chemin distribué fondé sur Redpanda et Spark Structured Streaming. Les résultats reposent sur des données simulées et doivent être confirmés sur des données industrielles réelles.
+
+\tableofcontents
+
+\chapter*{Contexte général}
+\addcontentsline{toc}{chapter}{Contexte général}
+L'industrie 4.0 repose sur la collecte et l'exploitation de données issues des équipements de production. La surveillance continue permet de suivre les dérives, mais la quantité de mesures et la corrélation entre les signaux rendent l'analyse manuelle difficile. Une température élevée peut être normale lors d'une forte charge, tandis qu'une dégradation progressive peut rester sous un seuil fixe.
+
+La maintenance doit disposer d'une information synthétique, traçable et suffisamment précise. Le système proposé ne remplace pas le diagnostic métier. Il signale un comportement inhabituel, présente les variables ayant le plus contribué au score et conserve l'historique nécessaire à la vérification.
+
+Le choix d'un moteur de ligne d'embouteillage permet de représenter un cas industriel cohérent sans revendiquer une marque ou un modèle constructeur particulier. M-01 est un identifiant logique. Les signaux choisis décrivent l'état mécanique, la charge électrique et la cadence du procédé.
+
+\begin{justification}
+La simulation fournit des événements anormaux connus, rend les essais reproductibles et permet une démonstration autonome. Elle est adaptée à une preuve de concept académique, mais ne suffit pas pour conclure à une performance industrielle.
+\end{justification}
+
+\chapter{Présentation générale du projet}
+\section{Problématique}
+La problématique est la suivante : comment détecter rapidement des anomalies de production à partir de flux de capteurs, expliquer les signaux qui influencent l'alerte et fournir une information utile à la maintenance sans automatiser le diagnostic ?
+
+Les principales difficultés sont la conservation de l'ordre temporel, la distinction entre variation normale et dérive, la limitation des fausses alertes, l'explication du score et la traçabilité de la décision.
+
+\section{Objectifs}
+\begin{table}[H]\centering
+\caption{Objectifs et critères de réussite.}
+\begin{tabularx}{\textwidth}{p{3cm}Yp{4.5cm}}\toprule
+Objectif & Description & Critère de réussite\\\midrule
+Données & Générer une télémétrie industrielle simulée & 86~400 observations reproductibles\\
+Prétraitement & Construire des variables temporelles causales & Aucune information future\\
+IA & Comparer Isolation Forest et PCA & Métriques calculées sur le test\\
+Explication & Limiter l'explication à trois variables & Contributions liées à l'alerte\\
+Application & Exposer l'historique & API et dashboard fonctionnels\\
+Déploiement & Prévoir deux modes & Rejeu local et chemin distribué\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Périmètre}
+Le projet couvre la simulation, la préparation des données, la détection, l'explication, le stockage, l'API, le tableau de bord, les tests et la conteneurisation. Il exclut la commande automatique d'un automate, le diagnostic certain d'une pièce, la maintenance prescriptive et la validation sur une usine réelle.
+
+\begin{justification}
+Cette limitation évite de transformer une preuve de concept en système de sûreté. Une commande de machine nécessiterait une étude de risques, des données terrain et une validation métier.
+\end{justification}
+
+\chapter{Analyse des besoins et des données}
+\section{Acteurs et cas d'utilisation}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=8mm and 18mm]
+  \node[usecase] (state) {Consulter l'état machine};
+  \node[usecase,below=of state] (alert) {Consulter les alertes};
+  \node[usecase,below=of alert] (status) {Acquitter ou résoudre};
+  \node[usecase,right=27mm of state] (replay) {Rejouer la télémétrie};
+  \node[usecase,below=of replay] (eval) {Évaluer les modèles};
+  \node[usecase,below=of eval] (versions) {Gérer les versions};
+  \node[left=24mm of alert] (operator) {Opérateur};
+  \node[left=24mm of status] (maint) {Maintenance};
+  \node[right=24mm of eval] (data) {Ingénieur data};
+  \draw (operator)--(state); \draw (operator)--(alert);
+  \draw (maint)--(alert); \draw (maint)--(status);
+  \draw (data)--(replay); \draw (data)--(eval); \draw (data)--(versions);
+\end{tikzpicture}
+\caption{Diagramme UML de cas d'utilisation.}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Acteurs et besoins.}
+\begin{tabularx}{\textwidth}{p{4cm}p{5cm}Y}\toprule
+Acteur & Responsabilité & Besoin principal\\\midrule
+Opérateur & Surveiller la ligne & Voir l'état et les alertes\\
+Technicien maintenance & Analyser et intervenir & Identifier les signaux contributifs\\
+Responsable maintenance & Prioriser et clôturer & Consulter criticité et historique\\
+Ingénieur data & Maintenir le pipeline & Garantir qualité et reproductibilité\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Exigences}
+\begin{longtable}{p{1.3cm}p{8cm}p{5.5cm}}
+\toprule ID & Exigence & Vérification\\\midrule\endhead
+F01 & Ingérer ou rejouer une mesure par seconde & 86~400 événements traités\\
+F02 & Calculer score, seuil et criticité & Champs persistés\\
+F03 & Expliquer avec trois variables maximum & Liste de contributions\\
+F04 & Gérer le cycle de vie de l'alerte & Trois statuts disponibles\\
+F05 & Consulter les résultats & API et dashboard\\
+NF01 & Assurer la reproductibilité & Graine, versions et commandes\\
+NF02 & Garantir la traçabilité & Relations mesure-modèle-score\\
+NF03 & Maintenir un mode de repli & Exécution locale indépendante\\
+NF04 & Préparer la sécurité & TLS, secrets et rôles\\\bottomrule
+\end{longtable}
+
+\section{Données du moteur M-01}
+\begin{table}[H]\centering
+\caption{Mesures utilisées.}
+\begin{tabularx}{\textwidth}{p{4cm}p{3cm}Y}\toprule
+Variable & Unité & Rôle\\\midrule
+Température & $^\circ$C & Suivi de l'échauffement\\
+Vibration & mm/s & État mécanique\\
+Pression & bar & État du procédé\\
+Puissance & kW & Charge électrique\\
+Vitesse & tr/min & Régime de rotation\\
+Temps de cycle & s & Cadence de production\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Les anomalies simulées sont l'usure de roulement, le défaut de refroidissement, la fuite de pression, la surcharge moteur et la perte de capteur. Chaque scénario combine plusieurs signaux afin d'éviter une détection fondée sur un seul seuil.
+
+\chapter{Conception de la solution}
+\section{Architecture générale}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=7mm and 6mm]
+  \node[block] (sim) {Simulateur\\M-01};
+  \node[block,right=of sim] (broker) {Redpanda\\Kafka};
+  \node[block,right=of broker] (spark) {Spark\\streaming};
+  \node[block,right=of spark] (feat) {Variables\\causales};
+  \node[block,right=of feat] (model) {PCA\\score};
+  \node[block,below=of model] (db) {SQLite /\\PostgreSQL};
+  \node[block,left=of db] (api) {FastAPI};
+  \node[block,left=of api] (dash) {Streamlit};
+  \draw[flow] (sim)--(broker); \draw[flow] (broker)--(spark);
+  \draw[flow] (spark)--(feat); \draw[flow] (feat)--(model);
+  \draw[flow] (model)--(db); \draw[flow] (db)--(api); \draw[flow] (api)--(dash);
+\end{tikzpicture}
+\caption{Architecture logique de SmartGuard AI.}
+\end{figure}
+
+Le mode local relit un CSV, calcule les variables, charge le modèle et écrit dans SQLite. Le mode distribué publie les événements dans Redpanda, les traite avec Spark et stocke les résultats dans PostgreSQL.
+
+\begin{justification}
+Le mode local sécurise la démonstration et facilite les tests. Le mode distribué démontre le traitement d'un flux et prépare une montée en charge progressive.
+\end{justification}
+
+\section{Choix technologiques}
+Python et Pandas sont utilisés pour leur écosystème data. scikit-learn fournit des modèles sérialisables. Redpanda apporte une interface Kafka légère, Spark gère les fenêtres et l'état, PostgreSQL assure le stockage multi-service, FastAPI produit le contrat OpenAPI et Streamlit accélère la réalisation de l'interface.
+
+\section{Diagramme de classes}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=12mm and 12mm]
+  \node[class] (simc) {\textbf{MotorSimulator}\nodepart{second}- seed\\- sensorColumns\nodepart{third}+ generate()\\+ injectAnomalies()};
+  \node[class,right=of simc] (det) {\textbf{AnomalyDetector}\nodepart{second}- kind\\- threshold\nodepart{third}+ fit()\\+ scoreSamples()\\+ explainTop()};
+  \node[class,right=of det] (store) {\textbf{HistoryStore}\nodepart{second}- database\nodepart{third}+ savePredictions()\\+ alerts()\\+ updateStatus()};
+  \node[class,below=of simc] (event) {\textbf{TelemetryEvent}\nodepart{second}- timestamp\\- machineId\\- sixSensors\nodepart{third}+ validate()};
+  \node[class,below=of store] (alertc) {\textbf{Alert}\nodepart{second}- score\\- threshold\\- criticality\nodepart{third}+ acknowledge()\\+ resolve()};
+  \draw[flow] (simc)--(event); \draw[flow] (event)--(det);
+  \draw[flow] (det)--(store); \draw[flow] (det)--(alertc); \draw[flow] (alertc)--(store);
+\end{tikzpicture}
+\caption{Diagramme UML de classes simplifié.}
+\end{figure}
+
+\section{Diagramme de séquence}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=2.25cm,y=0.7cm,font=\scriptsize]
+  \foreach \x/\name in {0/Capteur,1/API,2/Variables,3/Modèle,4/Base,5/Dashboard}{
+    \node[block,minimum width=18mm] at (\x,7) {\name};
+    \draw[dashed] (\x,6.6)--(\x,0.6);
+  }
+  \draw[flow] (0,6)--node[above]{mesure}(1,6);
+  \draw[flow] (1,5)--node[above]{prétraitement}(2,5);
+  \draw[flow] (2,4)--node[above]{24 variables}(3,4);
+  \draw[flow] (3,3)--node[above]{score + explication}(4,3);
+  \draw[flow] (4,2)--node[above]{alerte}(5,2);
+  \draw[flow] (5,1)--node[above]{statut}(4,1);
+\end{tikzpicture}
+\caption{Séquence de détection et de traitement d'une alerte.}
+\end{figure}
+
+\section{Modèle conceptuel de données}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=14mm and 20mm]
+  \node[entity] (machine) {\textbf{MACHINE}\nodepart{second}\# machineId\\nom\\statut};
+  \node[entity,right=of machine] (measure) {\textbf{MESURE}\nodepart{second}\# mesureId\\timestamp\\six capteurs};
+  \node[entity,right=of measure] (model) {\textbf{MODELE}\nodepart{second}\# modelId\\version\\seuil};
+  \node[entity,below=of measure] (score) {\textbf{SCORE}\nodepart{second}\# scoreId\\valeur\\explication};
+  \node[entity,right=of score] (alertm) {\textbf{ALERTE}\nodepart{second}\# alerteId\\criticité\\statut};
+  \draw (machine)--node[above,font=\scriptsize]{1 produit 0,N}(measure);
+  \draw (measure)--node[right,font=\scriptsize]{1 reçoit 1,N}(score);
+  \draw (model)--node[above right,font=\scriptsize]{1 calcule 0,N}(score);
+  \draw (score)--node[above,font=\scriptsize]{1 déclenche 0,1}(alertm);
+\end{tikzpicture}
+\caption{MCD de l'historique de surveillance.}
+\end{figure}
+
+\chapter{Réalisation}
+\section{Génération et validation des données}
+Le simulateur génère 86~400 observations avec une graine fixe. Le régime normal combine bruit, variations de charge et changements de cadence. Les anomalies sont injectées sur des intervalles identifiés. La validation vérifie les types, les unités, les horodatages et les valeurs manquantes.
+
+\section{Prétraitement}
+Pour chaque capteur, trois transformations sont calculées : moyenne glissante, écart type glissant et différence avec la mesure précédente. Les six valeurs brutes et les dix-huit transformations forment 24 variables d'entrée. Les calculs sont causaux.
+
+\begin{justification}
+Les variables temporelles distinguent une valeur ponctuellement élevée d'une dérive. La fenêtre de 30 secondes réduit le bruit tout en conservant une détection rapide.
+\end{justification}
+
+\section{Modèles}
+Isolation Forest isole les observations rares à l'aide d'arbres aléatoires. La PCA apprend un sous-espace représentant les corrélations normales et utilise l'erreur de reconstruction comme score.
+
+\begin{justification}
+Les deux méthodes sont complémentaires : Isolation Forest recherche des points rares, tandis que la PCA mesure une rupture des relations entre capteurs.
+\end{justification}
+
+\section{Tableau de bord}
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{smartguard_dashboard_gray.png}
+\caption{Dashboard Streamlit exécuté localement.}
+\end{figure}
+
+La capture présente 86~400 mesures, 86~400 scores, 833 alertes ouvertes et une version du modèle. Les courbes comparent les dernières mesures au score et au seuil.
+
+\clearpage
+\section{API FastAPI}
+\begin{figure}[H]\centering
+\includegraphics[width=0.94\textwidth]{smartguard_api_swagger_gray.png}
+\caption{Documentation Swagger/OpenAPI de SmartGuard AI.}
+\end{figure}
+
+Les routes principales sont \texttt{/health}, \texttt{/summary}, \texttt{/measurements}, \texttt{/alerts} et \texttt{/models}. Une route PATCH modifie le statut d'une alerte après validation humaine.
+
+\chapter{Évaluation et résultats}
+\section{Protocole chronologique}
+\begin{table}[H]\centering
+\caption{Séparation des données.}
+\begin{tabularx}{\textwidth}{p{3cm}p{2.5cm}p{4.5cm}Y}\toprule
+Période & Lignes & Usage & Scénarios\\\midrule
+Apprentissage & 30~240 & Apprentissage & Usure, refroidissement\\
+Validation & 17~280 & Choix du seuil & Fuite de pression\\
+Test & 38~880 & Métriques finales & Surcharge, perte capteur\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{justification}
+Le découpage chronologique reproduit l'utilisation réelle : apprendre sur le passé et évaluer sur une période future. Il évite la fuite temporelle d'un découpage aléatoire.
+\end{justification}
+
+\section{Résultats}
+\begin{table}[H]\centering
+\caption{Résultats sur la période de test.}
+\begin{tabular}{lrrrrr}\toprule
+Modèle & Précision & Rappel & F1 & AUC-PR & Fausses alertes\\\midrule
+Isolation Forest & 25,06\% & 50,67\% & 33,54\% & 46,09\% & 2,3746\%\\
+PCA temporelle & 96,91\% & 78,33\% & 86,64\% & 80,29\% & 0,0392\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+La PCA détecte 296 des 300 observations de surcharge et 174 des 300 pertes de capteur, avec 15 fausses alertes. Isolation Forest produit 909 fausses alertes et ne détecte que 4 pertes de capteur.
+
+\section{Choix du modèle}
+La PCA est retenue car elle offre le meilleur compromis entre précision, rappel et fausses alertes. Son rappel de 78,33\% montre toutefois que 130 anomalies sur 600 restent non détectées. Une règle dédiée à la qualité des données doit compléter le modèle.
+
+\chapter{Déploiement, qualité et sécurité}
+\section{Déploiement}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[draw=black,rounded corners,minimum width=12cm,minimum height=4.5cm,label=above:Hôte Docker] (host) {};
+  \node[block,above left=10mm and 38mm of host.center] (pub) {Publisher};
+  \node[block,right=of pub] (red) {Redpanda};
+  \node[block,right=of red] (spk) {Spark};
+  \node[block,below=of pub] (api2) {FastAPI};
+  \node[block,right=of api2] (pg) {PostgreSQL};
+  \node[block,right=of pg] (st) {Streamlit};
+  \draw[flow] (pub)--(red); \draw[flow] (red)--(spk);
+  \draw[flow] (spk)--(pg); \draw[flow] (pg)--(api2); \draw[flow] (api2)--(st);
+\end{tikzpicture}
+\caption{Déploiement conteneurisé.}
+\end{figure}
+
+\section{Tests et reproductibilité}
+Les contrôles portent sur le schéma des données, l'ordre temporel, les valeurs manquantes, l'exclusion des étiquettes, les routes API, l'unicité des enregistrements et le cycle de vie des alertes. Les extensions prioritaires sont les tests multi-graines, la panne/reprise PostgreSQL et les tests Kafka en intégration continue.
+
+\section{Sécurité}
+\begin{itemize}
+  \item remplacer les identifiants de démonstration par un gestionnaire de secrets ;
+  \item activer TLS entre les services ;
+  \item ajouter authentification et rôles ;
+  \item journaliser les changements de statut ;
+  \item segmenter le réseau industriel ;
+  \item définir sauvegarde, restauration et supervision.
+\end{itemize}
+
+\section{Limites}
+Les résultats proviennent d'une seule machine simulée. Ils ne prouvent pas la généralisation. La perte de capteur reste insuffisamment détectée. Les explications sont contributives et non causales. Toute utilisation réelle nécessite plusieurs graines, un jeu industriel, un pilote et une validation métier.
+
+\chapter*{Conclusion générale et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion générale et perspectives}
+SmartGuard AI démontre une chaîne complète depuis la télémétrie jusqu'à l'alerte explicable. La PCA temporelle est retenue avec un F1 de 86,64\% et un taux de fausses alertes de 0,0392\%. Ce résultat valide la cohérence du prototype sur le simulateur, sans garantir une performance industrielle.
+
+Les perspectives sont la répétition des expériences, l'utilisation d'un jeu public industriel, l'ajout d'une règle pour les pertes de capteur, puis un pilote sans commande automatique. L'industrialisation nécessitera également la sécurité, la supervision et une gouvernance du réentraînement.
+
+\chapter*{Références}
+\addcontentsline{toc}{chapter}{Références}
+\begin{enumerate}
+  \item Liu, F. T., Ting, K. M. et Zhou, Z.-H. (2008). Isolation Forest. IEEE ICDM.
+  \item Jolliffe, I. T. (2002). Principal Component Analysis. Springer.
+  \item scikit-learn. Documentation officielle.
+  \item Apache Spark. Structured Streaming Programming Guide.
+  \item Redpanda, FastAPI, Streamlit et Docker. Documentations officielles.
+\end{enumerate}
+
+\appendix
+\chapter{Commandes de reproduction}
+\begin{verbatim}
+python scripts/generate_data.py --duration 86400 --seed 42
+python scripts/validate_data.py
+python scripts/create_features.py
+python scripts/evaluate_models.py
+python scripts/replay_csv.py
+python -m uvicorn src.api.main:app --reload
+streamlit run app/dashboard.py
+docker compose --profile distributed up --build
+\end{verbatim}
+
+\chapter{Indicateurs clés}
+\begin{table}[H]\centering
+\begin{tabular}{lr}\toprule
+Indicateur & Valeur\\\midrule
+Observations & 86~400\\
+Capteurs & 6\\
+Scénarios & 5\\
+Variables d'entrée & 24\\
+F1 PCA temporelle & 86,64\%\\
+Fausses alertes PCA & 0,0392\%\\
+Alertes du rejeu & 833\\\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
