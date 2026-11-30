@@ -20,7 +20,7 @@
 \newcommand{\sourcecommit}{\texttt{5bcad54}}
 
 \begin{document}
-\reportcover{Rapport final global enrichi}{Architecture, UML, MCD, intelligence artificielle et industrialisation}
+\reportcover{Rapport final détaillé intégré}{Contenu V1 complété par UML, MCD, résultats et captures de la plateforme}
 
 \pagenumbering{roman}
 \chapter*{Résumé}
@@ -37,6 +37,17 @@ SmartGuard AI is a proof of concept for intelligent monitoring of a simulated M-
 \listoftables
 \listoffigures
 \clearpage\pagenumbering{arabic}
+
+\chapter*{Introduction générale}
+La transformation numérique de l'industrie manufacturière modifie en profondeur la manière dont les équipements sont surveillés et maintenus. Les machines modernes, équipées de capteurs, produisent en continu des mesures de température, vibration, pression, puissance, vitesse ou cadence. Ces données offrent la possibilité d'anticiper les défaillances, de réduire les arrêts non planifiés et de préserver la qualité de production. Leur exploitation reste néanmoins difficile : les signaux sont bruités, les régimes normaux changent avec la charge et certaines dérives apparaissent progressivement.
+
+SmartGuard AI répond à cette problématique par une preuve de concept de surveillance intelligente du moteur simulé M-01 d'une ligne d'embouteillage. Le système transforme six mesures capteurs en scores d'anomalie, alertes explicables et éléments de décision pour la maintenance. Il conserve une validation humaine : il ne commande pas automatiquement la machine et ne prétend pas établir un diagnostic certain.
+
+Le présent document conserve le contenu fonctionnel et expérimental de la version 1, puis l'enrichit dans les chapitres où les compléments sont utiles. Les cas d'utilisation sont intégrés à l'expression du besoin, les diagrammes de classes et de séquence à la conception, le MCD au modèle de données, le déploiement à l'architecture et les captures réelles au chapitre consacré à l'application. Les ajouts ne sont donc pas regroupés artificiellement dans les annexes.
+
+La démarche couvre la chaîne complète : simulation de 86~400 observations, validation des données, variables temporelles causales, comparaison d'Isolation Forest et de la PCA temporelle, choix du seuil sur validation, évaluation chronologique, historisation, API FastAPI, dashboard Streamlit et modes local et distribué. Les résultats restent propres au banc simulé et nécessitent une validation industrielle avant tout usage opérationnel.
+
+Le rapport est organisé de manière progressive. Les premiers chapitres présentent le besoin et les données. Les chapitres de conception détaillent les vues UML, Merise et l'architecture. Les parties suivantes décrivent les modèles, les résultats et l'application exécutée. Enfin, les limites, la sécurité, la gestion du projet et le plan d'industrialisation encadrent les conclusions techniques.
 
 \chapter{Résumé exécutif}
 Le dépôt analysé met en oeuvre deux chemins complémentaires. Le mode local relit un CSV, applique le modèle et écrit dans SQLite. Le mode distribué publie les événements dans Redpanda, construit les variables avec Spark Structured Streaming et stocke l'historique dans PostgreSQL. FastAPI et Streamlit exposent ensuite les mesures, les scores et le cycle de vie des alertes.
