@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+actor Operateur
+actor "Technicien maintenance" as Technicien
+actor "Responsable maintenance" as Responsable
+actor "Ingenieur data" as Data
+
+rectangle "SmartGuard AI" {
+  usecase "Consulter etat machine" as UC1
+  usecase "Recevoir une alerte" as UC2
+  usecase "Consulter les contributions" as UC3
+  usecase "Acquitter / resoudre" as UC4
+  usecase "Consulter historique" as UC5
+  usecase "Rejouer telemetrie" as UC6
+  usecase "Evaluer les modeles" as UC7
+  usecase "Gerer les versions" as UC8
+}
+
+Operateur --> UC1
+Operateur --> UC2
+Technicien --> UC3
+Technicien --> UC4
+Responsable --> UC5
+Responsable --> UC4
+Data --> UC6
+Data --> UC7
+Data --> UC8
+UC2 .> UC3 : include
+@enduml

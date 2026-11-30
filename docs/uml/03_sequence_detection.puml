@@ -1,0 +1,28 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+actor Operateur
+participant Capteur
+queue Redpanda
+participant "Spark Streaming" as Spark
+participant "AnomalyDetector" as Detector
+database "PostgreSQL / SQLite" as DB
+participant FastAPI
+participant Streamlit
+
+Capteur -> Redpanda : telemetrie JSON
+Redpanda -> Spark : evenement ordonne
+Spark -> Spark : variables causales sur 30 points
+Spark -> Detector : 24 variables
+Detector --> Spark : score + 3 contributions
+Spark -> DB : mesure + score + alerte
+Operateur -> Streamlit : consulter alertes
+Streamlit -> FastAPI : GET /alerts
+FastAPI -> DB : lecture
+DB --> FastAPI : historique
+FastAPI --> Streamlit : alertes
+Operateur -> Streamlit : acquitter
+Streamlit -> FastAPI : PATCH /alerts/{id}
+FastAPI -> DB : mise a jour statut
+@enduml

@@ -1,0 +1,58 @@
+@startuml
+hide methods
+hide stereotypes
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+entity MACHINE {
+  * machine_id : texte <<PK>>
+  --
+  nom : texte
+  type : texte
+  statut : texte
+}
+
+entity MESURE {
+  * mesure_id : entier <<PK>>
+  --
+  timestamp : datetime
+  temperature_c : reel
+  vibration_mm_s : reel
+  pressure_bar : reel
+  power_kw : reel
+  speed_rpm : reel
+  cycle_time_s : reel
+}
+
+entity MODELE {
+  * model_kind : texte <<PK>>
+  * artifact_version : texte <<PK>>
+  --
+  threshold : reel
+  metadata_json : texte
+}
+
+entity SCORE {
+  * score_id : entier <<PK>>
+  --
+  anomaly_score : reel
+  threshold : reel
+  is_alert : booleen
+  criticality : texte
+  explanation_json : texte
+}
+
+entity ALERTE {
+  * alerte_id : entier <<PK>>
+  --
+  status : texte
+  created_at : datetime
+  acknowledged_at : datetime
+  resolved_at : datetime
+}
+
+MACHINE ||--o{ MESURE : produit
+MESURE ||--o{ SCORE : recoit
+MODELE ||--o{ SCORE : calcule
+SCORE ||--o| ALERTE : declenche
+@enduml

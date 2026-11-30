@@ -1,0 +1,54 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+class MotorSimulator {
+  - seed: int
+  - SENSOR_COLUMNS: list
+  + generate(duration_seconds): DataFrame
+  - inject_anomalies(frame): void
+}
+
+class TelemetryEvent {
+  + timestamp: datetime
+  + machine_id: str
+  + temperature_c: float
+  + vibration_mm_s: float
+  + pressure_bar: float
+  + power_kw: float
+  + speed_rpm: float
+  + cycle_time_s: float
+}
+
+class AnomalyDetector {
+  + kind: ModelKind
+  + threshold: float
+  + fit(features): AnomalyDetector
+  + score_samples(features): ndarray
+  + explain_top(features, top_k): list
+}
+
+class HistoryStore {
+  - database
+  - is_postgres: bool
+  + register_model(...): void
+  + save_predictions(records): void
+  + alerts(limit): list
+  + update_alert_status(id, status): bool
+}
+
+class Alert {
+  + score: float
+  + threshold: float
+  + criticality: str
+  + status: str
+  + acknowledge(): void
+  + resolve(): void
+}
+
+MotorSimulator "1" --> "*" TelemetryEvent : produit
+TelemetryEvent "*" --> "1" AnomalyDetector : est evalue
+AnomalyDetector --> HistoryStore : persiste
+AnomalyDetector --> Alert : declenche
+Alert --> HistoryStore : est historisee
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+node "Hote Docker" {
+  component Publisher
+  queue Redpanda
+  component "Spark scoring" as Spark
+  database PostgreSQL
+  component FastAPI
+  component Streamlit
+  component "Redpanda Console" as Console
+  folder "Volumes persistants" as Volumes
+
+  Publisher --> Redpanda
+  Redpanda --> Spark
+  Spark --> PostgreSQL
+  PostgreSQL --> FastAPI
+  FastAPI --> Streamlit
+  Redpanda --> Console
+  PostgreSQL --> Volumes
+  Spark --> Volumes
+}
+
+node "Poste utilisateur" {
+  artifact Navigateur
+}
+
+Navigateur --> Streamlit : HTTP :8502
+Navigateur --> FastAPI : HTTP :8001/docs
+Navigateur --> Console : HTTP :8080
+@enduml

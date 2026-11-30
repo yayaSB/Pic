@@ -1,0 +1,226 @@
+\documentclass[11pt]{article}
+\input{common}
+
+\begin{document}
+\reportcover{Chapitre 1 - Présentation générale du projet}{Contexte, problématique, objectifs et périmètre de SmartGuard AI}
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+L'industrie manufacturière s'appuie de plus en plus sur des équipements connectés capables de produire des mesures en continu. Ces données peuvent aider les équipes de production et de maintenance à repérer une dérive avant qu'elle ne provoque un arrêt, une baisse de cadence ou un défaut de qualité. Leur exploitation reste cependant difficile lorsque les volumes augmentent, que les signaux sont bruités ou que les anomalies ne suivent pas une règle simple.
+
+Le projet \ProjectName{} étudie ce problème dans le cadre d'une ligne d'embouteillage simulée. Il se concentre sur le moteur M-01, dont l'état est décrit par la température, la vibration, la pression, la puissance électrique, la vitesse de rotation et le temps de cycle. La solution doit transformer ces mesures en alertes compréhensibles tout en conservant une validation humaine.
+
+\begin{keybox}{Idée centrale du projet}
+SmartGuard AI surveille un moteur industriel, apprend son fonctionnement normal, repère les comportements inhabituels et présente les signaux qui ont contribué à chaque alerte. Le technicien utilise cette information pour orienter son diagnostic.
+\end{keybox}
+
+\section{Contexte général}
+
+\subsection{Transformation numérique de l'industrie}
+
+Les machines modernes peuvent être équipées de capteurs qui mesurent leur fonctionnement à intervalles réguliers. Cette télémétrie rend possible une surveillance plus fine que les contrôles ponctuels. Elle permet notamment de suivre une tendance, de comparer plusieurs variables et d'identifier un changement progressif.
+
+Dans ce contexte, une usine intelligente ne se limite pas à collecter des données. Elle doit également les transporter, les préparer, les analyser, conserver les résultats et les présenter aux utilisateurs. Le projet couvre donc toute la chaîne, depuis la génération ou l'ingestion des mesures jusqu'au tableau de bord de supervision.
+
+\subsection{Maintenance et continuité de production}
+
+Une anomalie non détectée peut produire plusieurs effets : arrêt mécanique, surchauffe, perte de cadence, consommation électrique excessive ou mesure non fiable. Une alerte trop tardive limite le temps disponible pour agir. À l'inverse, un système trop sensible génère des fausses alertes et risque de perdre la confiance des opérateurs.
+
+Le projet recherche ainsi un compromis entre détection précoce, précision et lisibilité. Il ne vise pas à commander automatiquement la machine. Il fournit une aide à la décision destinée à l'opérateur et à la maintenance.
+
+\section{Présentation du sujet}
+
+\subsection{Cas d'étude retenu}
+
+Le cas d'étude porte sur le moteur M-01 d'une ligne d'embouteillage simulée. Une observation est produite chaque seconde. Les six mesures suivies sont présentées dans le tableau~\ref{tab:capteurs}.
+
+\begin{table}[H]
+\centering
+\caption{Mesures utilisées pour décrire l'état du moteur M-01.}
+\label{tab:capteurs}
+\begin{tabularx}{\textwidth}{l l Y}
+\toprule
+Variable & Unité & Rôle dans la surveillance\\
+\midrule
+Température & $^\circ$C & Suivi de l'échauffement du moteur\\
+Vibration & mm/s & Indication de l'état mécanique et du roulement\\
+Pression & bar & Suivi du fonctionnement pneumatique de la ligne\\
+Puissance & kW & Mesure de la charge électrique\\
+Vitesse & tr/min & Contrôle du régime de rotation\\
+Temps de cycle & s & Mesure de la cadence de production\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le générateur de données reproduit un régime normal avec du bruit, des variations de charge et des changements d'équipe. Il injecte également cinq familles d'anomalies afin de mesurer les performances des méthodes de détection.
+
+\begin{table}[H]
+\centering
+\caption{Anomalies étudiées dans le prototype.}
+\begin{tabularx}{\textwidth}{l Y Y}
+\toprule
+Anomalie & Signature attendue & Risque associé\\
+\midrule
+Usure de roulement & Hausse progressive de la vibration et de la température & Arrêt mécanique\\
+Défaut de refroidissement & Température et pression en hausse & Surchauffe\\
+Fuite de pression & Pression en baisse et cycle plus long & Perte de cadence\\
+Surcharge moteur & Puissance élevée, vibration accrue et vitesse réduite & Déclenchement électrique\\
+Perte de capteur & Mesure absente ou incohérente & Décision fondée sur une information non fiable\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Utilisateurs concernés}
+
+Trois profils utilisent ou maintiennent la solution :
+
+\begin{itemize}
+  \item l'opérateur consulte l'état de la ligne et les alertes récentes ;
+  \item le responsable maintenance vérifie les signaux contributifs et priorise les contrôles ;
+  \item l'ingénieur data maintient le flux, le modèle, l'historique et la traçabilité des versions.
+\end{itemize}
+
+Chaque profil a un besoin différent. L'opérateur attend une information rapide, la maintenance demande un contexte exploitable et l'équipe technique doit pouvoir reproduire les résultats.
+
+\section{Problématique}
+
+Les capteurs produisent une suite de valeurs qui varient avec le régime de la machine. Une valeur élevée n'indique pas toujours une panne : elle peut résulter d'une augmentation normale de la charge. De la même manière, une anomalie progressive peut rester proche des seuils fixes pendant une longue période. Une analyse multivariée et temporelle devient donc nécessaire.
+
+La problématique principale du projet est formulée ainsi :
+
+\begin{keybox}{Problématique générale}
+Comment détecter rapidement des anomalies de production à partir de flux de capteurs, expliquer les signaux qui ont influencé l'alerte et fournir une information suffisamment fiable pour aider la maintenance sans automatiser le diagnostic ?
+\end{keybox}
+
+Cette question se décompose en plusieurs difficultés :
+
+\begin{itemize}
+  \item traiter une mesure par seconde et conserver l'ordre temporel ;
+  \item distinguer une variation normale d'une dérive anormale ;
+  \item limiter les fausses alertes afin de préserver la confiance des utilisateurs ;
+  \item comparer plusieurs méthodes selon un protocole sans fuite temporelle ;
+  \item expliquer une alerte avec un nombre limité de variables contributives ;
+  \item conserver les mesures, les scores, les alertes et la version du modèle ;
+  \item fournir une démonstration reproductible même sans infrastructure industrielle réelle.
+\end{itemize}
+
+\section{Objectifs du projet}
+
+\subsection{Objectif général}
+
+L'objectif général consiste à réaliser une preuve de concept complète de surveillance intelligente d'un équipement industriel. La solution doit couvrir la collecte, la préparation des données, la détection, l'explication, le stockage et la restitution.
+
+\subsection{Objectifs spécifiques}
+
+Le projet poursuit les objectifs suivants :
+
+\begin{enumerate}
+  \item générer un jeu de données industriel simulé et reproductible ;
+  \item ingérer ou rejouer au moins une mesure par seconde ;
+  \item construire des variables temporelles sans utiliser d'information future ;
+  \item comparer Isolation Forest et une PCA temporelle ;
+  \item mesurer la précision, le rappel, le F1, l'AUC-PR et le taux de fausses alertes ;
+  \item afficher au plus trois contributions de capteurs par alerte ;
+  \item historiser les événements, les scores et les versions du modèle ;
+  \item exposer les résultats avec une API et un tableau de bord ;
+  \item fournir des tests automatisés et un déploiement Docker Compose.
+\end{enumerate}
+
+\subsection{Critères de réussite}
+
+La version 1 est considérée comme démontrable lorsque le scénario complet peut être exécuté avec une commande, que les deux méthodes sont évaluées sur une séparation chronologique et que l'utilisateur peut consulter une alerte accompagnée de son niveau de criticité et de ses principales contributions.
+
+Les résultats obtenus sur les données simulées constituent une validation du prototype. Ils ne constituent pas une garantie de performance dans une usine réelle.
+
+\section{Solution proposée}
+
+La solution SmartGuard AI suit six étapes principales :
+
+\begin{enumerate}
+  \item produire ou recevoir les mesures des capteurs ;
+  \item transporter les événements avec un rejeu local ou Kafka/Redpanda ;
+  \item préparer les données avec des fenêtres temporelles causales ;
+  \item calculer un score d'anomalie avec le modèle retenu ;
+  \item produire une criticité et une explication synthétique ;
+  \item enregistrer et afficher les résultats dans l'API et le tableau de bord.
+\end{enumerate}
+
+\architecturefigure
+
+Le mode local utilise des fichiers CSV et une base SQLite pour sécuriser la démonstration. Le chemin distribué utilise Redpanda, Spark Structured Streaming et PostgreSQL. Les deux modes conservent le même contrat de données et le même artefact de modèle.
+
+\section{Périmètre du projet}
+
+\subsection{Fonctionnalités incluses}
+
+Le périmètre de la version 1 comprend :
+
+\begin{itemize}
+  \item le simulateur de télémétrie et d'anomalies ;
+  \item le rejeu local et le flux Kafka/Redpanda ;
+  \item le prétraitement causal et la construction de variables ;
+  \item la comparaison des modèles et le choix du seuil ;
+  \item l'explication des alertes par variables contributives ;
+  \item l'historisation dans SQLite ou PostgreSQL ;
+  \item l'API FastAPI, le tableau de bord Streamlit et les tests ;
+  \item le déploiement reproductible avec Docker Compose.
+\end{itemize}
+
+\subsection{Éléments hors périmètre}
+
+La première version n'inclut pas la commande automatique d'un automate, la maintenance prescriptive, l'estimation de la durée de vie résiduelle, la reconnaissance d'une cause certaine ni le déploiement sur une usine réelle. Ces éléments nécessiteraient des données industrielles, une étude de sûreté et une validation métier plus large.
+
+\section{Technologies utilisées}
+
+\begin{table}[H]
+\centering
+\caption{Principales technologies du projet.}
+\begin{tabularx}{\textwidth}{l l Y}
+\toprule
+Couche & Technologies & Utilisation\\
+\midrule
+Données & Python, Pandas, NumPy & Simulation, transformation et analyse\\
+Streaming & Redpanda/Kafka, Spark Structured Streaming & Transport et traitement des événements\\
+Intelligence artificielle & scikit-learn, Isolation Forest, PCA & Entraînement, score et évaluation\\
+Application & FastAPI, Streamlit & API et interface de supervision\\
+Stockage & SQLite, PostgreSQL & Historique local et stockage distribué\\
+Qualité & Pytest, Git, GitHub & Tests, versionnement et collaboration\\
+Déploiement & Docker, Docker Compose & Reproduction des services\\
+Documentation & LaTeX, PDF, PowerPoint & Rapports et supports d'encadrement\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Démarche de réalisation}
+
+La réalisation est organisée en quatre phases. La première cadre le besoin, les données et l'architecture. La deuxième construit le pipeline et produit un premier modèle mesurable. La troisième intègre le streaming, l'API, le tableau de bord et les tests de robustesse. La dernière phase stabilise la démonstration, documente les limites et prépare le rapport global.
+
+Chaque séance d'encadrement doit produire une preuve vérifiable : rapport LaTeX, PDF, présentation PowerPoint et état exécutable du dépôt. Cette démarche permet de relier les décisions de conception aux résultats obtenus.
+
+\section{Contraintes et risques initiaux}
+
+\begin{table}[H]
+\centering
+\caption{Principaux risques identifiés au démarrage.}
+\begin{tabularx}{\textwidth}{l Y Y}
+\toprule
+Risque & Conséquence & Réponse prévue\\
+\midrule
+Données simulées trop simples & Métriques artificiellement élevées & Ajouter bruit, dérives progressives et séparation temporelle\\
+Fausses alertes nombreuses & Perte de confiance des opérateurs & Régler le seuil sur validation et mesurer le taux d'erreur\\
+Infrastructure instable & Démonstration interrompue & Maintenir un mode local à une commande\\
+Explication trop affirmative & Mauvaise interprétation métier & Présenter des contributions et conserver la validation humaine\\
+Manque de traçabilité & Résultats difficiles à reproduire & Versionner les données, le code, le modèle et les métriques\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Conclusion du chapitre}
+
+Ce chapitre a présenté le contexte et la finalité de SmartGuard AI. Le projet répond à un besoin de surveillance précoce et explicable d'un équipement industriel, tout en conservant une décision humaine. Le cas du moteur M-01 permet de construire une preuve de concept complète sans dépendre de données confidentielles.
+
+La suite du rapport détaillera la conception de la solution, la structure des données, les choix d'architecture et la méthode de détection. Elle précisera ensuite le protocole d'évaluation et les résultats obtenus sur le jeu simulé.
+
+\end{document}
