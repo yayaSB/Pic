@@ -1,0 +1,161 @@
+\documentclass[11pt]{report}
+\input{common}
+\usepackage{pdfpages}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,calc}
+\graphicspath{{../../assets/screenshots/}}
+
+\renewcommand{\TeamName}{Équipe SmartGuard AI}
+\renewcommand{\TeamMembers}{Aya Fadel, Hiba Zbari, Najoua Mouaddab}
+\renewcommand{\SupervisorName}{M. Gilchris}
+
+\tikzset{
+  sgblock/.style={draw=teal,rounded corners,fill=light,align=center,minimum height=9mm,minimum width=24mm,font=\small},
+  sgflow/.style={-{Latex[length=2mm]},thick,color=muted},
+  sgentity/.style={draw=teal,rectangle split,rectangle split parts=2,fill=white,align=left,font=\scriptsize,text width=3cm},
+  sgclass/.style={draw=teal,rectangle split,rectangle split parts=3,fill=white,align=left,font=\scriptsize,text width=3.25cm},
+  sgcase/.style={draw=teal,ellipse,fill=light,align=center,font=\scriptsize,minimum width=34mm,minimum height=8mm}
+}
+
+\newcommand{\annexetitle}[2]{
+  \noindent{\color{teal}\small\bfseries RAPPORT DE PROJET - COMPLÉMENT V1}\par
+  \vspace{2mm}
+  {\color{navy}\LARGE\bfseries #1}\par
+  \vspace{1mm}
+  {\color{muted}\small #2}\par
+  \vspace{4mm}
+}
+
+\begin{document}
+
+% Les dix-huit pages de la V1 sont conservées sans modification.
+\includepdf[pages=-,pagecommand={}]{../../assets/source/SmartGuard_Rapport_V1.pdf}
+
+\setcounter{page}{19}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Rapport de projet}
+\rhead{SmartGuard AI}
+\cfoot{\thepage}
+
+\annexetitle{Annexes techniques complémentaires}{Ajouts à la V1 : UML, MCD et preuves visuelles de la plateforme}
+
+Les pages précédentes sont reprises à l'identique. Les annexes suivantes complètent uniquement la conception et la preuve d'exécution du prototype. Elles n'ajoutent aucune garantie industrielle et ne remplacent pas la validation humaine.
+
+\section*{Annexe C - Diagramme UML de cas d'utilisation}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=8mm and 18mm]
+  \node[sgcase] (state) {Consulter l'état machine};
+  \node[sgcase,below=of state] (alert) {Consulter les alertes};
+  \node[sgcase,below=of alert] (status) {Acquitter ou résoudre};
+  \node[sgcase,right=27mm of state] (replay) {Rejouer la télémétrie};
+  \node[sgcase,below=of replay] (eval) {Évaluer les modèles};
+  \node[sgcase,below=of eval] (versions) {Gérer les versions};
+  \node[left=24mm of alert,font=\small\bfseries] (operator) {Opérateur};
+  \node[left=24mm of status,font=\small\bfseries] (maint) {Maintenance};
+  \node[right=24mm of eval,font=\small\bfseries] (data) {Ingénieur data};
+  \draw (operator)--(state); \draw (operator)--(alert);
+  \draw (maint)--(status); \draw (maint)--(alert);
+  \draw (data)--(replay); \draw (data)--(eval); \draw (data)--(versions);
+\end{tikzpicture}
+\caption{Acteurs et fonctions principales de SmartGuard AI.}
+\end{figure}
+
+L'opérateur surveille M-01 et consulte les alertes. La maintenance vérifie les variables contributives avant d'acquitter ou de résoudre l'événement. L'ingénieur data maintient le rejeu, les modèles et leur traçabilité.
+
+\clearpage
+\annexetitle{Annexe D - Diagramme UML de classes}{Objets principaux du prototype et responsabilités}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=13mm and 12mm]
+  \node[sgclass] (simc) {\textbf{MotorSimulator}\nodepart{second}- seed\\- sensorColumns\nodepart{third}+ generate()\\+ injectAnomalies()};
+  \node[sgclass,right=of simc] (det) {\textbf{AnomalyDetector}\nodepart{second}- kind\\- threshold\\- featureList\nodepart{third}+ fit()\\+ scoreSamples()\\+ explainTop()};
+  \node[sgclass,right=of det] (store) {\textbf{HistoryStore}\nodepart{second}- database\\- isPostgres\nodepart{third}+ savePredictions()\\+ alerts()\\+ updateStatus()};
+  \node[sgclass,below=of simc] (event) {\textbf{TelemetryEvent}\nodepart{second}- timestamp\\- machineId\\- sixSensors\nodepart{third}+ validate()};
+  \node[sgclass,below=of store] (alertc) {\textbf{Alert}\nodepart{second}- score\\- threshold\\- criticality\nodepart{third}+ acknowledge()\\+ resolve()};
+  \draw[sgflow] (simc)--node[above,font=\scriptsize]{produit}(event);
+  \draw[sgflow] (event)--node[below,font=\scriptsize]{est évalué}(det);
+  \draw[sgflow] (det)--node[above,font=\scriptsize]{persiste}(store);
+  \draw[sgflow] (det)--node[below,font=\scriptsize]{déclenche}(alertc);
+  \draw[sgflow] (alertc)--(store);
+\end{tikzpicture}
+\caption{Diagramme de classes simplifié.}
+\end{figure}
+
+Le simulateur produit des événements de télémétrie. Le détecteur calcule le score, le seuil et les principales contributions. Le stockage conserve les prédictions, les versions du modèle et le cycle de vie des alertes.
+
+\clearpage
+\annexetitle{Annexe E - Séquence et déploiement}{Chemin d'une mesure et composants d'exécution}
+\section*{Séquence de détection}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=2.25cm,y=0.68cm,font=\scriptsize]
+  \foreach \x/\name in {0/Capteur,1/API,2/Variables,3/Modèle,4/Base SQL,5/Dashboard}{
+    \node[sgblock,minimum width=18mm] at (\x,7) {\name};
+    \draw[dashed,color=muted] (\x,6.6)--(\x,0.6);
+  }
+  \draw[sgflow] (0,6)--node[above]{mesure}(1,6);
+  \draw[sgflow] (1,5)--node[above]{prétraitement}(2,5);
+  \draw[sgflow] (2,4)--node[above]{24 variables}(3,4);
+  \draw[sgflow] (3,3)--node[above]{score + explication}(4,3);
+  \draw[sgflow] (4,2)--node[above]{alerte}(5,2);
+  \draw[sgflow] (5,1)--node[above]{statut}(4,1);
+\end{tikzpicture}
+\caption{Séquence de traitement d'une mesure.}
+\end{figure}
+
+\section*{Déploiement}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[draw=cyan,rounded corners,minimum width=12cm,minimum height=4.5cm,label={[teal]above:Hôte Docker}] (host) {};
+  \node[sgblock,above left=10mm and 38mm of host.center] (pub) {Publisher};
+  \node[sgblock,right=of pub] (red) {Redpanda};
+  \node[sgblock,right=of red] (spk) {Spark};
+  \node[sgblock,below=of pub] (api2) {FastAPI};
+  \node[sgblock,right=of api2] (pg) {PostgreSQL};
+  \node[sgblock,right=of pg] (st) {Streamlit};
+  \draw[sgflow] (pub)--(red); \draw[sgflow] (red)--(spk);
+  \draw[sgflow] (spk)--(pg); \draw[sgflow] (pg)--(api2); \draw[sgflow] (api2)--(st);
+  \node[sgblock,right=20mm of host] (browser) {Navigateur\utilisateur};
+  \draw[sgflow] (st)--(browser);
+\end{tikzpicture}
+\caption{Déploiement distribué de démonstration.}
+\end{figure}
+
+Le mode local utilise CSV et SQLite. Le mode distribué ajoute Redpanda, Spark et PostgreSQL tout en conservant le même contrat de données et le même modèle.
+
+\clearpage
+\annexetitle{Annexe F - Modèle conceptuel de données}{Traçabilité entre machine, mesures, modèle, scores et alertes}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=15mm and 20mm]
+  \node[sgentity] (machine) {\textbf{MACHINE}\nodepart{second}\# machineId\\nom\\type\\statut};
+  \node[sgentity,right=of machine] (measure) {\textbf{MESURE}\nodepart{second}\# mesureId\\timestamp\\six capteurs};
+  \node[sgentity,right=of measure] (model) {\textbf{MODELE}\nodepart{second}\# modelId\\version\\algorithme\\seuil};
+  \node[sgentity,below=of measure] (score) {\textbf{SCORE}\nodepart{second}\# scoreId\\valeur\\seuil\\explication};
+  \node[sgentity,right=of score] (alertm) {\textbf{ALERTE}\nodepart{second}\# alerteId\\criticité\\statut\\dates};
+  \draw (machine)--node[above,font=\scriptsize]{1 produit 0,N}(measure);
+  \draw (measure)--node[right,font=\scriptsize]{1 reçoit 1,N}(score);
+  \draw (model)--node[above right,font=\scriptsize]{1 calcule 0,N}(score);
+  \draw (score)--node[above,font=\scriptsize]{1 déclenche 0,1}(alertm);
+\end{tikzpicture}
+\caption{MCD simplifié de SmartGuard AI.}
+\end{figure}
+
+Chaque score reste lié à sa mesure et à la version du modèle qui l'a produit. Une alerte est créée seulement lorsque le score dépasse le seuil. Cette structure permet d'expliquer et d'auditer les décisions du prototype.
+
+\clearpage
+\annexetitle{Annexe G - Capture du dashboard}{Interface Streamlit exécutée localement}
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{smartguard_dashboard.png}
+\caption{Dashboard SmartGuard AI : mesures, alertes, scores et version du modèle.}
+\end{figure}
+
+La capture confirme le traitement de 86~400 mesures, la conservation de 86~400 scores, l'existence de 833 alertes ouvertes et l'utilisation d'une version du modèle. Les graphiques permettent de comparer les mesures récentes avec l'évolution du score et son seuil.
+
+\clearpage
+\annexetitle{Annexe H - Capture de l'API}{Documentation FastAPI / Swagger exécutée localement}
+\begin{figure}[H]\centering
+\includegraphics[width=0.94\textwidth,height=0.60\textheight,keepaspectratio]{smartguard_api_swagger.png}
+\caption{Documentation interactive OpenAPI de SmartGuard AI.}
+\end{figure}
+
+Les routes \texttt{/health}, \texttt{/summary}, \texttt{/alerts}, \texttt{/measurements} et \texttt{/models} donnent accès aux principales informations du prototype. La route \texttt{PATCH /alerts/\{alertId\}} permet de modifier le statut d'une alerte après validation humaine.
+
+\end{document}
